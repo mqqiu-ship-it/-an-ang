@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>漢語拼音大挑戰：前鼻音 an 與後鼻音 ang</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC 與 Nunito (圓潤清晰的拼音與中文字體) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  
+  <style>
+    /* 自訂字體與遊戲動態效果 */
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #FEF9C3 0%, #FFEDD5 50%, #E0F2FE 100%);
+      min-height: 100vh;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow-x: hidden;
+    }
+
+    .font-pinyin {
+      font-family: 'Nunito', sans-serif;
+    }
+
+    /* 3D 氣泡感按鈕樣式 */
+    .btn-bubble {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.2s ease;
+    }
+    .btn-bubble:hover:not(:disabled) {
+      transform: translateY(-3px);
+    }
+    .btn-bubble:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    /* 答錯時的輕微晃動動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-1deg); }
+      40% { transform: translateX(8px) rotate(1deg); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* 答對時的彈跳放大動畫 */
+    @keyframes popSuccess {
+      0% { transform: scale(0.92); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popSuccess 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 漂浮背景裝飾動畫 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-12px) rotate(4deg); }
+    }
+    .animate-float {
+      animation: floatSlow 5s ease-in-out infinite;
+    }
+
+    /* 拖曳放置區高亮狀態 */
+    .drop-zone-active {
+      background-color: #FEF08A !important;
+      border-color: #F59E0B !important;
+      transform: scale(1.06);
+      box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.25);
+    }
+
+    /* 觸控拖曳時的幽靈複製元素 */
+    .touch-drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.92;
+      transform: translate(-50%, -50%) scale(1.08) rotate(-3deg);
+      box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    /* 彩帶粒子效果 */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      z-index: 50;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-6 text-slate-800">
+
+  <!-- 背景裝飾元素 -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0 opacity-40">
+    <div class="absolute top-8 left-6 text-5xl animate-float">🌤️</div>
+    <div class="absolute top-20 right-10 text-4xl animate-float" style="animation-delay: 1.5s;">🎈</div>
+    <div class="absolute bottom-16 left-10 text-4xl animate-float" style="animation-delay: 2.5s;">✨</div>
+    <div class="absolute bottom-24 right-8 text-5xl animate-float" style="animation-delay: 0.8s;">🌱</div>
+  </div>
+
+  <!-- 頂部狀態與進度列 -->
+  <header class="w-full max-w-2xl z-10 mb-3 sm:mb-5">
+    <div class="bg-white/90 backdrop-blur-md rounded-3xl shadow-lg border-2 border-amber-200/80 px-4 py-3 sm:px-6 sm:py-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-xl shadow-sm">
+            拼
+          </span>
+          <div>
+            <h1 class="text-base sm:text-xl font-black text-slate-800 tracking-tight">前鼻音 an vs 後鼻音 ang</h1>
+            <p class="text-xs text-slate-500 font-medium">點擊或拖曳正確韻母填入空格！</p>
+          </div>
+        </div>
+
+        <!-- 得分與連勝徽章 -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-2xl">
+            <span class="text-base">⭐</span>
+            <span class="text-xs sm:text-sm font-bold text-amber-800">得分：<span id="score-display" class="text-base font-black text-orange-600">0</span></span>
+          </div>
+          <div class="flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-2xl">
+            <span class="text-base">🔥</span>
+            <span class="text-xs sm:text-sm font-bold text-rose-800">連勝：<span id="streak-display" class="text-base font-black text-rose-600">0</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 題號與進度條 -->
+      <div class="flex items-center gap-3">
+        <span id="progress-text" class="text-xs sm:text-sm font-extrabold text-sky-700 whitespace-nowrap bg-sky-100 px-3 py-1 rounded-full">
+          第 1 / 6 題
+        </span>
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-sky-400 via-teal-400 to-emerald-400 rounded-full transition-all duration-500 ease-out" style="width: 16.67%;"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主遊戲區容器 -->
+  <main class="w-full max-w-2xl z-10 flex-1 flex flex-col justify-center">
+    
+    <!-- 進行中的題目卡片 -->
+    <section id="quiz-container" class="bg-white/95 backdrop-blur-md rounded-[2rem] shadow-xl border-4 border-white p-5 sm:p-8 transition-all duration-300">
+      
+      <!-- 語音功能提示橫幅（若不支援語音時顯示） -->
+      <div id="speech-warning" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-800 text-xs sm:text-sm px-4 py-2.5 rounded-2xl flex items-center gap-2">
+        <span>🔇</span>
+        <span>您的瀏覽器目前不支援語音合成朗讀，但仍可正常進行拼音填字練習！</span>
+      </div>
+
+      <!-- 1. 詞彙與目標單字展示區 -->
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full mb-3 border border-indigo-100">
+          <span>🎯</span>
+          <span>請選出「<strong id="target-char-label" class="text-indigo-900 underline decoration-wavy decoration-amber-400">懶</strong>」字的正確韻母</span>
+        </div>
+
+        <!-- 詞彙大字卡 -->
+        <div id="word-display" class="flex items-center justify-center gap-2 sm:gap-4 my-2">
+          <!-- 動態產生詞彙字塊 -->
+        </div>
+
+        <!-- 詞義提示 -->
+        <p id="word-meaning" class="text-xs sm:text-sm text-slate-500 font-medium mt-2">
+          例句提示：小貓咪正「懶洋洋」地曬著太陽。
+        </p>
+
+        <!-- 發音按鈕列 -->
+        <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-4">
+          <button id="btn-speak-word" type="button" class="btn-bubble inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm sm:text-base px-4 py-2.5 rounded-2xl shadow-[0_4px_0_#0284c7] cursor-pointer">
+            <span class="text-lg">🔊</span>
+            <span>朗讀詞彙</span>
+          </button>
+          <button id="btn-speak-slow" type="button" class="btn-bubble inline-flex items-center gap-2 bg-teal-500 hover:bg-teal-600 text-white font-bold text-sm sm:text-base px-4 py-2.5 rounded-2xl shadow-[0_4px_0_#0d9488] cursor-pointer">
+            <span class="text-lg">🐢</span>
+            <span>單字慢速發音</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. 拼音拼寫與空格放置區 -->
+      <div class="bg-gradient-to-b from-slate-50 to-amber-50/60 border-2 border-slate-200/80 rounded-3xl p-4 sm:p-6 mb-6 text-center relative">
+        <div class="text-xs sm:text-sm font-bold text-slate-500 mb-3 flex items-center justify-center gap-2">
+          <span>目標單字拼音組合</span>
+          <span id="tone-badge" class="bg-amber-200/80 text-amber-900 px-2.5 py-0.5 rounded-full text-xs font-extrabold">
+            第 3 聲 ( ˇ )
+          </span>
+        </div>
+
+        <!-- 未答對前的拼寫公式：聲母 + [ 空格 ] + 聲調 -->
+        <div id="spelling-formula" class="flex items-center justify-center gap-2 sm:gap-4 my-1">
+          <!-- 聲母卡片 -->
+          <div class="flex flex-col items-center">
+            <div id="initial-box" class="w-16 h-20 sm:w-20 sm:h-24 bg-white border-2 border-slate-300 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl font-black font-pinyin text-slate-700 shadow-sm">
+              l
+            </div>
+            <span class="text-[11px] font-bold text-slate-400 mt-1.5">聲母</span>
+          </div>
+
+          <span class="text-2xl sm:text-3xl font-black text-slate-300 mb-5">+</span>
+
+          <!-- 韻母填寫空格 (支援 Drop 與 Click 清除/提示) -->
+          <div class="flex flex-col items-center">
+            <div id="drop-zone" 
+                 role="button"
+                 tabindex="0"
+                 aria-label="韻母填寫空格，請點擊下方 an 或 ang 選項，或將選項拖曳到此處"
+                 class="w-28 h-20 sm:w-36 sm:h-24 bg-white border-4 border-dashed border-amber-400 rounded-2xl flex flex-col items-center justify-center text-2xl sm:text-3xl font-black font-pinyin text-amber-500 transition-all duration-200 cursor-pointer relative">
+              <span id="drop-zone-text" class="tracking-wide">?</span>
+              <span id="drop-zone-hint" class="text-[10px] sm:text-xs font-bold text-amber-500/80 mt-0.5">拖曳或點擊下方</span>
+            </div>
+            <span class="text-[11px] font-bold text-amber-600 mt-1.5">韻母空格</span>
+          </div>
+
+          <span class="text-2xl sm:text-3xl font-black text-slate-300 mb-5">=</span>
+
+          <!-- 完整帶聲調結果預覽框 -->
+          <div class="flex flex-col items-center">
+            <div id="result-preview-box" class="w-24 h-20 sm:w-32 sm:h-24 bg-slate-100 border-2 border-slate-200 rounded-2xl flex items-center justify-center text-2xl sm:text-4xl font-black font-pinyin text-slate-400 transition-all duration-300">
+              l + ?
+            </div>
+            <span class="text-[11px] font-bold text-slate-400 mt-1.5">完整拼音</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 作答選項區 (an 與 ang 卡片，支援點擊與拖曳) -->
+      <div id="options-area" class="mb-4">
+        <div class="grid grid-cols-2 gap-3 sm:gap-5">
+          <!-- 選項 A: an (前鼻音) -->
+          <button id="option-an"
+                  type="button"
+                  draggable="true"
+                  data-value="an"
+                  class="option-card btn-bubble group relative bg-gradient-to-b from-sky-50 to-sky-100/90 hover:from-sky-100 hover:to-sky-200/80 border-2 border-sky-300 rounded-3xl p-4 sm:p-5 text-center shadow-[0_5px_0_#7dd3fc] cursor-grab active:cursor-grabbing flex flex-col items-center justify-center">
+            <span class="inline-block bg-sky-500 text-white text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full mb-1.5">
+              前鼻音 (-n)
+            </span>
+            <span class="text-4xl sm:text-5xl font-black font-pinyin text-sky-900 tracking-wide group-hover:scale-105 transition-transform">
+              an
+            </span>
+            <span class="text-xs text-sky-700 font-bold mt-1.5">舌尖抵住上齒齦</span>
+          </button>
+
+          <!-- 選項 B: ang (後鼻音) -->
+          <button id="option-ang"
+                  type="button"
+                  draggable="true"
+                  data-value="ang"
+                  class="option-card btn-bubble group relative bg-gradient-to-b from-orange-50 to-amber-100/90 hover:from-orange-100 hover:to-amber-200/80 border-2 border-orange-300 rounded-3xl p-4 sm:p-5 text-center shadow-[0_5px_0_#fdba74] cursor-grab active:cursor-grabbing flex flex-col items-center justify-center">
+            <span class="inline-block bg-orange-500 text-white text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full mb-1.5">
+              後鼻音 (-ng)
+            </span>
+            <span class="text-4xl sm:text-5xl font-black font-pinyin text-orange-900 tracking-wide group-hover:scale-105 transition-transform">
+              ang
+            </span>
+            <span class="text-xs text-orange-800 font-bold mt-1.5">舌根後縮向上抬</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. 即時反饋與學習解析面板 -->
+      <div id="feedback-box" class="hidden rounded-3xl p-4 sm:p-5 border-2 transition-all duration-300">
+        <div class="flex items-start gap-3">
+          <div id="feedback-icon" class="text-3xl sm:text-4xl shrink-0">🎉</div>
+          <div class="flex-1">
+            <h3 id="feedback-title" class="text-base sm:text-lg font-black mb-1">太棒了！答對囉！</h3>
+            <p id="feedback-detail" class="text-xs sm:text-sm leading-relaxed font-medium"></p>
+          </div>
+        </div>
+        <!-- 下一題按鈕（僅在答對時顯示） -->
+        <div id="next-btn-wrapper" class="hidden mt-4 flex justify-end">
+          <button id="btn-next" type="button" class="btn-bubble w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base px-6 py-3 rounded-2xl shadow-[0_4px_0_#059669] cursor-pointer">
+            <span id="btn-next-text">下一題</span>
+            <span>➔</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 5. 遊戲結算與總複習畫面 (預設隱藏) -->
+    <section id="summary-container" class="hidden bg-white/95 backdrop-blur-md rounded-[2rem] shadow-xl border-4 border-amber-200 p-6 sm:p-8 text-center animate-pop">
+      <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-amber-300 to-orange-400 text-4xl shadow-md mb-3">
+        🏆
+      </div>
+      <h2 class="text-2xl sm:text-3xl font-black text-slate-800 mb-1">挑戰完成！太厲害了！</h2>
+      <p class="text-sm sm:text-base text-slate-600 font-medium mb-5">
+        你已經成功掌握這六個詞彙的前後鼻音區別囉！
+      </p>
+
+      <!-- 成績統計卡 -->
+      <div class="grid grid-cols-2 gap-3 max-w-md mx-auto mb-6">
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-amber-700">總得分</div>
+          <div id="final-score" class="text-2xl sm:text-3xl font-black text-orange-600">300</div>
+        </div>
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-emerald-700">一次答對率</div>
+          <div id="final-accuracy" class="text-2xl sm:text-3xl font-black text-emerald-600">100%</div>
+        </div>
+      </div>
+
+      <!-- 總複習清單 -->
+      <div class="text-left mb-6">
+        <div class="flex items-center justify-between mb-2.5 px-1">
+          <h3 class="text-sm sm:text-base font-black text-slate-700 flex items-center gap-1.5">
+            <span>📚</span>
+            <span>今日拼音總複習（點擊喇叭可複習發音）</span>
+          </h3>
+        </div>
+        <div id="review-list" class="space-y-2.5">
+          <!-- 動態產生三個詞彙的完整複習列 -->
+        </div>
+      </div>
+
+      <!-- 重新開始按鈕 -->
+      <button id="btn-restart" type="button" class="btn-bubble w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-base sm:text-lg px-8 py-3.5 rounded-2xl shadow-[0_5px_0_#c2410c] cursor-pointer">
+        <span>🔀</span>
+        <span>隨機順序再玩一次</span>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- 底部發音小口訣 -->
+  <footer class="w-full max-w-2xl z-10 mt-4 text-center">
+    <div class="inline-block bg-white/80 backdrop-blur-sm border border-slate-200/80 rounded-2xl px-4 py-2 text-xs text-slate-600 font-medium shadow-sm">
+      💡 <strong>發音小口訣：</strong>前鼻音 <span class="font-pinyin font-bold text-sky-600">an</span> 舌尖頂上顎，聲音集中向前送；後鼻音 <span class="font-pinyin font-bold text-orange-600">ang</span> 舌根往後抬，共鳴響亮在後方。
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * 核心題庫定義：包含六個指定詞彙與單字
+     * 1. 「懶洋洋」 -> 目標單字「懶」(聲母 l, 正確韻母 an, 完整拼音 lǎn)
+     * 2. 「陪伴」   -> 目標單字「伴」(聲母 b, 正確韻母 an, 完整拼音 bàn)
+     * 3. 「寬敞」   -> 目標單字「敞」(聲母 ch, 正確韻母 ang, 輕聲不標調，完整拼音 chang)
+     * 4. 「愛模仿」 -> 目標單字「仿」(聲母 f, 正確韻母 ang, 完整拼音 fǎng)
+     * 5. 「膽小」   -> 目標單字「膽」(聲母 d, 正確韻母 an, 完整拼音 dǎn)
+     * 6. 「愛乾淨」 -> 目標單字「乾」(聲母 g, 正確韻母 an, 完整拼音 gān)
+     */
+    const BASE_QUESTIONS = [
+      {
+        id: 'lan',
+        word: '懶洋洋',
+        wordPinyin: 'lǎn yáng yáng',
+        targetChar: '懶',
+        targetIndex: 0,
+        initial: 'l',
+        correctFinal: 'an',
+        tonedFinal: 'ǎn',
+        fullPinyin: 'lǎn',
+        toneLabel: '第 3 聲 ( ˇ )',
+        meaning: '形容神情慵懶、提不起勁的樣子。例句：小貓咪正「懶洋洋」地曬著太陽。',
+        tipCorrect: '「懶」讀作 lǎn，屬於前鼻音 an！發音結束時，舌尖要輕輕抵住上門牙後方的上齒齦喔。',
+        tipWrong: '再聽聽看「懶 (lǎn)」的發音，尾音收在舌尖前鼻音，不是後鼻音 ang 喔！'
+      },
+      {
+        id: 'ban',
+        word: '陪伴',
+        wordPinyin: 'péi bàn',
+        targetChar: '伴',
+        targetIndex: 1,
+        initial: 'b',
+        correctFinal: 'an',
+        tonedFinal: 'àn',
+        fullPinyin: 'bàn',
+        toneLabel: '第 4 聲 ( ˋ )',
+        meaning: '在旁作伴、照顧或一起度過時光。例句：謝謝家人一直以來的溫暖「陪伴」。',
+        tipCorrect: '「伴」讀作 bàn，同樣是前鼻音 an！雙唇先閉合發出 b，接著滑向 a，最後舌尖抵住上齒齦收尾。',
+        tipWrong: '「伴 (bàn)」的韻母是前鼻音！發完 a 之後舌頭不要往後縮，試著把舌尖往前頂住上齒齦。'
+      },
+      {
+        id: 'chang',
+        word: '寬敞',
+        wordPinyin: 'kuān chang',
+        targetChar: '敞',
+        targetIndex: 1,
+        initial: 'ch',
+        correctFinal: 'ang',
+        tonedFinal: 'ang',
+        fullPinyin: 'chang',
+        toneLabel: '輕聲（不標調）',
+        meaning: '形容空間寬闊、不擁擠。例句：這間教室既明亮又「寬敞 (kuān chang)」。',
+        tipCorrect: '「寬敞 (kuān chang)」的「敞」在口語詞彙中讀作輕聲 chang（不標聲調）！韻母為後鼻音 ang，發音時口腔保持開闊、舌根微抬並輕短帶過。',
+        tipWrong: '注意聽「寬敞 (kuān chang)」的尾音！「敞」雖然讀作輕聲、音長較短，但它的韻母依然是口腔後方共鳴的後鼻音 ang 喔！'
+      },
+      {
+        id: 'fang',
+        word: '愛模仿',
+        wordPinyin: 'ài mó fǎng',
+        targetChar: '仿',
+        targetIndex: 2,
+        initial: 'f',
+        correctFinal: 'ang',
+        tonedFinal: 'ǎng',
+        fullPinyin: 'fǎng',
+        toneLabel: '第 3 聲 ( ˇ )',
+        meaning: '喜歡照著別人的動作或聲音學樣。例句：小猴子很「愛模仿」遊客做鬼臉。',
+        tipCorrect: '「仿」讀作 fǎng，屬於後鼻音 ang！上門牙輕觸下唇發出 f，接著張大嘴巴發 a，最後舌根往後抬起發出響亮的後鼻音。',
+        tipWrong: '再仔細聽「仿 (fǎng)」的尾音，鼻腔共鳴在後方，是後鼻音 ang，不是前鼻音 an 喔！'
+      },
+      {
+        id: 'dan',
+        word: '膽小',
+        wordPinyin: 'dǎn xiǎo',
+        targetChar: '膽',
+        targetIndex: 0,
+        initial: 'd',
+        correctFinal: 'an',
+        tonedFinal: 'ǎn',
+        fullPinyin: 'dǎn',
+        toneLabel: '第 3 聲 ( ˇ )',
+        meaning: '形容容易害怕、缺乏勇氣。例句：這隻小兔子很「膽小」，聽到一點聲音就躲起來。',
+        tipCorrect: '「膽」讀作 dǎn，屬於前鼻音 an！聲母 d 和韻尾 n 都是舌尖音，發音時舌尖在前方乾淨俐落地抵住上齒齦。',
+        tipWrong: '「膽 (dǎn)」是前鼻音 an！發完 a 之後舌尖往前抵住上牙齦即可，不需要往後縮成 ang 喔。'
+      },
+      {
+        id: 'gan',
+        word: '愛乾淨',
+        wordPinyin: 'ài gān jìng',
+        targetChar: '乾',
+        targetIndex: 1,
+        initial: 'g',
+        correctFinal: 'an',
+        tonedFinal: 'ān',
+        fullPinyin: 'gān',
+        toneLabel: '第 1 聲 ( ˉ )',
+        meaning: '喜歡保持整潔、一塵不染。例句：妹妹非常「愛乾淨」，每天都會把書桌擦得亮晶晶。',
+        tipCorrect: '「乾」在「乾淨」中讀作第一聲 gān，屬於前鼻音 an！聲母 g 從舌根發出，滑向 a 後舌尖向前抵住上齒齦收尾。',
+        tipWrong: '注意聽「乾 (gān)」的發音！雖然聲母 g 在舌根，但韻尾要往前送到舌尖前鼻音 an，不是後鼻音 ang 喔！'
+      }
+    ];
+
+    // 遊戲全域狀態
+    const gameState = {
+      questions: [],
+      currentIndex: 0,
+      score: 0,
+      streak: 0,
+      firstTryCorrectCount: 0,
+      hasAttemptedCurrent: false,
+      isCurrentSolved: false
+    };
+
+    // 統一管理所有 DOM 元素參照，解決 ReferenceError: els is not defined
+    const els = {
+      scoreDisplay: document.getElementById('score-display'),
+      streakDisplay: document.getElementById('streak-display'),
+      progressText: document.getElementById('progress-text'),
+      progressBar: document.getElementById('progress-bar'),
+      quizContainer: document.getElementById('quiz-container'),
+      summaryContainer: document.getElementById('summary-container'),
+      speechWarning: document.getElementById('speech-warning'),
+      targetCharLabel: document.getElementById('target-char-label'),
+      wordDisplay: document.getElementById('word-display'),
+      wordMeaning: document.getElementById('word-meaning'),
+      btnSpeakWord: document.getElementById('btn-speak-word'),
+      btnSpeakSlow: document.getElementById('btn-speak-slow'),
+      toneBadge: document.getElementById('tone-badge'),
+      initialBox: document.getElementById('initial-box'),
+      dropZone: document.getElementById('drop-zone'),
+      dropZoneText: document.getElementById('drop-zone-text'),
+      dropZoneHint: document.getElementById('drop-zone-hint'),
+      resultPreviewBox: document.getElementById('result-preview-box'),
+      optionAn: document.getElementById('option-an'),
+      optionAng: document.getElementById('option-ang'),
+      feedbackBox: document.getElementById('feedback-box'),
+      feedbackIcon: document.getElementById('feedback-icon'),
+      feedbackTitle: document.getElementById('feedback-title'),
+      feedbackDetail: document.getElementById('feedback-detail'),
+      nextBtnWrapper: document.getElementById('next-btn-wrapper'),
+      btnNext: document.getElementById('btn-next'),
+      btnNextText: document.getElementById('btn-next-text'),
+      finalScore: document.getElementById('final-score'),
+      finalAccuracy: document.getElementById('final-accuracy'),
+      reviewList: document.getElementById('review-list'),
+      btnRestart: document.getElementById('btn-restart')
+    };
+
+    // Web Audio API 音效合成器（無需外部音效檔）
+    let audioCtx = null;
+    function playSound(type) {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'success') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);       // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.09); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.18); // G5
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now);
+          osc.stop(now + 0.42);
+        } else if (type === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(165, now + 0.25);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        } else if (type === 'complete') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.frequency.setValueAtTime(freq, now + idx * 0.1);
+            g.gain.setValueAtTime(0.15, now + idx * 0.1);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.45);
+            o.start(now + idx * 0.1);
+            o.stop(now + idx * 0.1 + 0.45);
+          });
+        }
+      } catch (err) {
+        // 忽略瀏覽器音效權限限制
+      }
+    }
+
+    // 華語語音朗讀功能
+    function speakChinese(text, rate = 0.85) {
+      try {
+        if (!('speechSynthesis' in window)) {
+          els.speechWarning.classList.remove('hidden');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'zh-TW';
+        utterance.rate = rate;
+        utterance.pitch = 1.05;
+
+        const voices = window.speechSynthesis.getVoices();
+        const zhVoice = voices.find(v => v.lang.includes('zh-TW')) ||
+                        voices.find(v => v.lang.includes('zh-CN')) ||
+                        voices.find(v => v.lang.includes('zh'));
+        if (zhVoice) utterance.voice = zhVoice;
+
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        console.warn('語音朗讀不可用:', err);
+      }
+    }
+
+    // 答對時的彩帶粒子特效
+    function triggerConfetti() {
+      const colors = ['#F59E0B', '#10B981', '#0EA5E9', '#EC4899', '#8B5CF6'];
+      for (let i = 0; i < 24; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.left = `${50 + (Math.random() - 0.5) * 35}vw`;
+        piece.style.top = '45vh';
+        document.body.appendChild(piece);
+
+        const destX = (Math.random() - 0.5) * 320;
+        const destY = -120 - Math.random() * 180;
+        const rotate = (Math.random() - 0.5) * 720;
+
+        piece.animate([
+          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+          { transform: `translate(${destX}px, ${destY}px) rotate(${rotate}deg)`, opacity: 0 }
+        ], {
+          duration: 750 + Math.random() * 350,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+        }).onfinish = () => piece.remove();
+      }
+    }
+
+    // 陣列洗牌工具
+    function shuffleArray(array) {
+      const cloned = [...array];
+      for (let i = cloned.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
+      }
+      return cloned;
+    }
+
+    // 初始化 / 重新開始遊戲
+    function initGame(shuffle = false) {
+      gameState.questions = shuffle ? shuffleArray(BASE_QUESTIONS) : [...BASE_QUESTIONS];
+      gameState.currentIndex = 0;
+      gameState.score = 0;
+      gameState.streak = 0;
+      gameState.firstTryCorrectCount = 0;
+
+      updateHeaderStats();
+      els.summaryContainer.classList.add('hidden');
+      els.quizContainer.classList.remove('hidden');
+      renderQuestion();
+    }
+
+    // 更新頂部得分、連勝與進度條
+    function updateHeaderStats() {
+      els.scoreDisplay.textContent = gameState.score;
+      els.streakDisplay.textContent = gameState.streak;
+      const total = gameState.questions.length;
+      const currentNum = Math.min(gameState.currentIndex + 1, total);
+      els.progressText.textContent = `第 ${currentNum} / ${total} 題`;
+      const pct = ((gameState.currentIndex + (gameState.isCurrentSolved ? 1 : 0)) / total) * 100;
+      els.progressBar.style.width = `${Math.max(pct, (1 / total) * 100)}%`;
+    }
+
+    // 渲染當前題目畫面
+    function renderQuestion() {
+      const q = gameState.questions[gameState.currentIndex];
+      gameState.hasAttemptedCurrent = false;
+      gameState.isCurrentSolved = false;
+
+      updateHeaderStats();
+
+      // 更新目標單字提示與詞彙字卡
+      els.targetCharLabel.textContent = q.targetChar;
+      els.wordMeaning.textContent = q.meaning;
+      els.toneBadge.textContent = q.toneLabel;
+      els.initialBox.textContent = q.initial;
+
+      // 產生詞彙字卡，突顯目標練習字
+      els.wordDisplay.innerHTML = '';
+      [...q.word].forEach((char, idx) => {
+        const isTarget = idx === q.targetIndex;
+        const card = document.createElement('div');
+        card.className = isTarget
+          ? 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-md ring-4 ring-amber-200 transform -translate-y-1 transition-all'
+          : 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-100 border-2 border-slate-200 text-slate-700 font-bold text-2xl sm:text-3xl flex items-center justify-center';
+        card.textContent = char;
+        els.wordDisplay.appendChild(card);
+      });
+
+      // 重設空格狀態
+      els.dropZone.className = 'w-28 h-20 sm:w-36 sm:h-24 bg-white border-4 border-dashed border-amber-400 rounded-2xl flex flex-col items-center justify-center text-2xl sm:text-3xl font-black font-pinyin text-amber-500 transition-all duration-200 cursor-pointer relative';
+      els.dropZoneText.textContent = '?';
+      els.dropZoneHint.textContent = '拖曳或點擊下方';
+      els.dropZoneHint.classList.remove('hidden');
+
+      // 重設完整拼音結果預覽框
+      els.resultPreviewBox.className = 'w-24 h-20 sm:w-32 sm:h-24 bg-slate-100 border-2 border-slate-200 rounded-2xl flex items-center justify-center text-2xl sm:text-4xl font-black font-pinyin text-slate-400 transition-all duration-300';
+      els.resultPreviewBox.textContent = `${q.initial} + ?`;
+
+      // 啟用選項按鈕
+      [els.optionAn, els.optionAng].forEach(btn => {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'pointer-events-none', 'ring-4', 'ring-emerald-400');
+      });
+
+      // 隱藏回饋區塊
+      els.feedbackBox.classList.add('hidden');
+      els.nextBtnWrapper.classList.add('hidden');
+    }
+
+    // 處理作答驗證（點擊或拖曳放入皆呼叫此函式）
+    function handleAnswer(selectedFinal) {
+      if (gameState.isCurrentSolved) return;
+      const q = gameState.questions[gameState.currentIndex];
+      const isCorrect = selectedFinal === q.correctFinal;
+
+      if (isCorrect) {
+        gameState.isCurrentSolved = true;
+        if (!gameState.hasAttemptedCurrent) {
+          gameState.firstTryCorrectCount += 1;
+        }
+        gameState.streak += 1;
+        const bonus = gameState.hasAttemptedCurrent ? 60 : 100 + (gameState.streak - 1) * 10;
+        gameState.score += bonus;
+        updateHeaderStats();
+
+        // 更新空格與結果框為答對樣式
+        els.dropZone.className = 'w-28 h-20 sm:w-36 sm:h-24 bg-emerald-50 border-4 border-solid border-emerald-500 rounded-2xl flex flex-col items-center justify-center text-3xl sm:text-4xl font-black font-pinyin text-emerald-700 animate-pop';
+        els.dropZoneText.textContent = q.tonedFinal;
+        els.dropZoneHint.classList.add('hidden');
+
+        els.resultPreviewBox.className = 'w-24 h-20 sm:w-32 sm:h-24 bg-emerald-500 border-2 border-emerald-600 rounded-2xl flex items-center justify-center text-2xl sm:text-4xl font-black font-pinyin text-white shadow-md animate-pop';
+        els.resultPreviewBox.textContent = q.fullPinyin;
+
+        // 鎖定選項並標記正確選項
+        [els.optionAn, els.optionAng].forEach(btn => {
+          btn.disabled = true;
+          if (btn.dataset.value === selectedFinal) {
+            btn.classList.add('ring-4', 'ring-emerald-400');
+          } else {
+            btn.classList.add('opacity-50');
+          }
+        });
+
+        // 顯示答對回饋
+        els.feedbackBox.className = 'rounded-3xl p-4 sm:p-5 border-2 bg-emerald-50 border-emerald-300 text-emerald-900 animate-pop';
+        els.feedbackIcon.textContent = '🎉';
+        els.feedbackTitle.textContent = `太棒了！答對囉！（+${bonus} 分）`;
+        els.feedbackDetail.textContent = q.tipCorrect;
+        els.feedbackBox.classList.remove('hidden');
+
+        // 更新下一題按鈕文字
+        const isLast = gameState.currentIndex === gameState.questions.length - 1;
+        els.btnNextText.textContent = isLast ? '查看總複習與成績' : '下一題';
+        els.nextBtnWrapper.classList.remove('hidden');
+
+        playSound('success');
+        triggerConfetti();
+        speakChinese(q.word, 0.85);
+      } else {
+        gameState.hasAttemptedCurrent = true;
+        gameState.streak = 0;
+        updateHeaderStats();
+
+        // 空格顯示錯誤晃動回饋
+        els.dropZone.classList.remove('animate-shake');
+        void els.dropZone.offsetWidth; // 觸發重繪以重播動畫
+        els.dropZone.className = 'w-28 h-20 sm:w-36 sm:h-24 bg-rose-50 border-4 border-dashed border-rose-400 rounded-2xl flex flex-col items-center justify-center text-2xl sm:text-3xl font-black font-pinyin text-rose-600 animate-shake cursor-pointer relative';
+        els.dropZoneText.textContent = selectedFinal;
+        els.dropZoneHint.textContent = '再試一次！';
+        els.dropZoneHint.classList.remove('hidden');
+
+        // 顯示答錯提示面板
+        els.feedbackBox.className = 'rounded-3xl p-4 sm:p-5 border-2 bg-rose-50 border-rose-300 text-rose-900 animate-shake';
+        els.feedbackIcon.textContent = '🤔';
+        els.feedbackTitle.textContent = `差一點點！不是「${selectedFinal}」喔`;
+        els.feedbackDetail.textContent = q.tipWrong;
+        els.feedbackBox.classList.remove('hidden');
+
+        playSound('error');
+        speakChinese(q.word, 0.75);
+      }
+    }
+
+    // 綁定按鈕點擊事件
+    function bindEvents() {
+      // 朗讀整詞
+      els.btnSpeakWord.addEventListener('click', () => {
+        const q = gameState.questions[gameState.currentIndex];
+        speakChinese(q.word, 0.85);
+      });
+
+      // 慢速發音
+      els.btnSpeakSlow.addEventListener('click', () => {
+        const q = gameState.questions[gameState.currentIndex];
+        // 若為輕聲詞彙（如「寬敞」），慢速朗讀整個詞彙更能體現自然的輕聲語流
+        if (q.id === 'chang') {
+          speakChinese(q.word, 0.55);
+        } else {
+          speakChinese(q.targetChar, 0.55);
+        }
+      });
+
+      // 點擊選項作答
+      [els.optionAn, els.optionAng].forEach(btn => {
+        btn.addEventListener('click', () => {
+          handleAnswer(btn.dataset.value);
+        });
+      });
+
+      // 點擊空格播放提示音
+      els.dropZone.addEventListener('click', () => {
+        const q = gameState.questions[gameState.currentIndex];
+        speakChinese(q.word, 0.85);
+      });
+
+      // 下一題 / 進入總複習
+      els.btnNext.addEventListener('click', () => {
+        if (gameState.currentIndex < gameState.questions.length - 1) {
+          gameState.currentIndex += 1;
+          renderQuestion();
+        } else {
+          showSummary();
+        }
+      });
+
+      // 隨機順序重新開始
+      els.btnRestart.addEventListener('click', () => {
+        initGame(true);
+      });
+
+      // 桌面端 HTML5 Drag & Drop 支援
+      [els.optionAn, els.optionAng].forEach(card => {
+        card.addEventListener('dragstart', (e) => {
+          if (gameState.isCurrentSolved) {
+            e.preventDefault();
+            return;
+          }
+          e.dataTransfer.setData('text/plain', card.dataset.value);
+        });
+      });
+
+      els.dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (!gameState.isCurrentSolved) {
+          els.dropZone.classList.add('drop-zone-active');
+        }
+      });
+
+      els.dropZone.addEventListener('dragleave', () => {
+        els.dropZone.classList.remove('drop-zone-active');
+      });
+
+      els.dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        els.dropZone.classList.remove('drop-zone-active');
+        if (gameState.isCurrentSolved) return;
+        const val = e.dataTransfer.getData('text/plain');
+        if (val === 'an' || val === 'ang') {
+          handleAnswer(val);
+        }
+      });
+
+      // 行動裝置觸控拖曳支援 (Touch Drag & Drop)
+      let touchDragValue = null;
+      let ghostEl = null;
+
+      [els.optionAn, els.optionAng].forEach(card => {
+        card.addEventListener('touchstart', (e) => {
+          if (gameState.isCurrentSolved) return;
+          touchDragValue = card.dataset.value;
+          const touch = e.touches[0];
+
+          ghostEl = document.createElement('div');
+          ghostEl.className = 'touch-drag-ghost bg-amber-400 text-white font-black font-pinyin text-2xl px-6 py-3 rounded-2xl border-2 border-white';
+          ghostEl.textContent = touchDragValue;
+          ghostEl.style.left = `${touch.clientX}px`;
+          ghostEl.style.top = `${touch.clientY}px`;
+          document.body.appendChild(ghostEl);
+        }, { passive: true });
+
+        card.addEventListener('touchmove', (e) => {
+          if (!ghostEl || !touchDragValue) return;
+          const touch = e.touches[0];
+          ghostEl.style.left = `${touch.clientX}px`;
+          ghostEl.style.top = `${touch.clientY}px`;
+
+          const rect = els.dropZone.getBoundingClientRect();
+          const isOver = touch.clientX >= rect.left && touch.clientX <= rect.right &&
+                         touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+          els.dropZone.classList.toggle('drop-zone-active', isOver);
+        }, { passive: true });
+
+        card.addEventListener('touchend', (e) => {
+          if (ghostEl) {
+            ghostEl.remove();
+            ghostEl = null;
+          }
+          els.dropZone.classList.remove('drop-zone-active');
+          if (!touchDragValue || gameState.isCurrentSolved) return;
+
+          const touch = e.changedTouches[0];
+          const rect = els.dropZone.getBoundingClientRect();
+          const isOver = touch.clientX >= rect.left && touch.clientX <= rect.right &&
+                         touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+          const val = touchDragValue;
+          touchDragValue = null;
+
+          if (isOver) {
+            handleAnswer(val);
+          }
+        });
+      });
+    }
+
+    // 顯示結算與總複習畫面
+    function showSummary() {
+      els.quizContainer.classList.add('hidden');
+      els.summaryContainer.classList.remove('hidden');
+
+      els.finalScore.textContent = gameState.score;
+      const accuracy = Math.round((gameState.firstTryCorrectCount / gameState.questions.length) * 100);
+      els.finalAccuracy.textContent = `${accuracy}%`;
+
+      playSound('complete');
+      triggerConfetti();
+
+      // 渲染三個詞彙的完整拼音總複習列表（固定依題庫順序方便複習）
+      els.reviewList.innerHTML = '';
+      BASE_QUESTIONS.forEach(item => {
+        const isFrontNasal = item.correctFinal === 'an';
+        const badgeColor = isFrontNasal ? 'bg-sky-100 text-sky-800 border-sky-200' : 'bg-orange-100 text-orange-800 border-orange-200';
+        const nasalType = isFrontNasal ? '前鼻音 an' : '後鼻音 ang';
+        const toneNote = item.id === 'chang'
+          ? '<span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md border bg-purple-100 text-purple-800 border-purple-200">輕聲（不標調）</span>'
+          : '';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-50 hover:bg-amber-50/60 border-2 border-slate-200/80 rounded-2xl p-3.5 transition-colors';
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-amber-400 text-white font-black text-2xl flex items-center justify-center shadow-sm">
+              ${item.targetChar}
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-lg font-black text-slate-800">${item.word}</span>
+                <span class="text-xs sm:text-sm font-bold font-pinyin text-slate-500">(${item.wordPinyin})</span>
+                <span class="text-base font-black font-pinyin text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-lg">${item.fullPinyin}</span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md border ${badgeColor}">${nasalType}</span>
+                ${toneNote}
+              </div>
+            </div>
+          </div>
+          <button type="button" 
+                  data-speak="${item.word}" 
+                  class="review-speak-btn btn-bubble inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-[0_3px_0_#0284c7] cursor-pointer shrink-0">
+            <span>🔊</span>
+            <span>聽發音</span>
+          </button>
+        `;
+        els.reviewList.appendChild(row);
+      });
+
+      // 綁定總複習列表中的發音按鈕
+      els.reviewList.querySelectorAll('.review-speak-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          speakChinese(btn.dataset.speak, 0.85);
+        });
+      });
+    }
+
+    // 啟動遊戲
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!('speechSynthesis' in window)) {
+        els.speechWarning.classList.remove('hidden');
+      } else {
+        window.speechSynthesis.getVoices();
+      }
+      bindEvents();
+      initGame(false);
+    });
+  </script>
+</body>
+</html>
